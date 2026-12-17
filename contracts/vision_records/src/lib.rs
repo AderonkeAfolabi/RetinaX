@@ -36,6 +36,7 @@ mod multisig;
 mod permissions;
 mod prescriptions;
 mod profile;
+mod provider_registry;
 mod provenance;
 mod records;
 mod transactions;

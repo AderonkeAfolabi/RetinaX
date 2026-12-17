@@ -38,7 +38,7 @@ async function invokeTeyeContract() {
         fee: "100",
         networkPassphrase: NETWORK_PASSPHRASE,
     })
-    .addOperation(contract.call("create_record", nativeToScVal("Example Data")))
+    .addOperation(contract.call("get_record_count"))
     .setTimeout(30)
     .build();
 
