@@ -121,6 +121,7 @@ flowchart TB
 
 - `vision_records` is the primary medical record contract and the center of the patient-record graph.
 - `access_control` provides a standalone RBAC provider that `vision_records` can consult via `set_access_control()` and `get_access_control()`.
+- `metering` receives usage from `vision_records` once an admin calls `set_metering_contract(caller, Some(address))` (cleared with `None`). Each `add_record` reports a `Write` and each successful `get_record` a `Read` for the provider or caller via `record_gas`, using the `vision_records` contract as the invoker. Reporting is best-effort: if the tenant is not registered or its quota is exhausted, the record operation still succeeds and that usage is not counted. While no metering contract is set, nothing is called. Measured cost of a configured `add_record` in the SDK test environment: about +303k CPU instructions on a 732k baseline.
 - `clinical_records` is tied to `vision_records` through `initialize(admin, vision_records)` and `set_vision_records_contract(...)`.
 - `key_manager` and `identity` support secure key derivation, ownership, and recovery flows for the record layer.
 - `events` and `audit` provide immutable event and audit trails for record and policy activity.
