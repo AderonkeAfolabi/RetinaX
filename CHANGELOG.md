@@ -16,6 +16,13 @@
 * **identity:** add a verifiable credential revocation registry (`revoke`, `is_revoked`) that does not expose holders ([#450](https://github.com/RetinaX-Org/RetinaX/issues/450))
 * **metering:** add bounded per-tenant usage history with FIFO eviction, paginated queries, and configurable cap ([#532](https://github.com/RetinaX-Org/RetinaX/issues/532))
 * **offchain-server:** test that every error response uses a consistent JSON shape ([#528](https://github.com/RetinaX-Org/RetinaX/issues/528))
+* **vision_records:** `set_metering_contract` / `get_metering_contract` and `MeteringHook::record` report record reads and writes to the metering contract, best-effort and skipped when none is set ([#569](https://github.com/RetinaX-Org/RetinaX/issues/569))
+
+### Bug Fixes
+
+* **vision_records:** `get_rate_limit_bypass_addresses` and `get_all_rate_limit_configs` return what is actually configured, via bounded indexes (100 bypass addresses, 50 operations); `set_rate_limit_bypass` and `set_rate_limit_config` now return `false` when the bound is reached ([#570](https://github.com/RetinaX-Org/RetinaX/issues/570))
+* **vision_records:** evaluate every ABAC policy created with `create_access_policy`, not three fixed IDs; any permitting policy grants access, at most 32 policies, none configured still allows. Policies created before this change must be re-created to be indexed ([#571](https://github.com/RetinaX-Org/RetinaX/issues/571))
+* **vision_records:** a `get_record` of an unknown ID is audited with no patient: `AuditEntry.patient` and `AuditLogEntryEvent.patient` are now `Option<Address>`; stored entries still decode ([#572](https://github.com/RetinaX-Org/RetinaX/issues/572))
 
 ## 1.0.0 (2026-02-21)
 

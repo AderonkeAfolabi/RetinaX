@@ -58,7 +58,7 @@ use retinax_common::state_machine::{
 use retinax_common::{
     admin_tiers, concurrency::ConflictEntry, concurrency::FieldChange,
     concurrency::ResolutionStrategy, progressive_auth, risk_engine, session, whitelist, AdminTier,
-    MeteringOpType, UpdateOutcome, VersionStamp,
+    MeteringHook, MeteringOpType, UpdateOutcome, VersionStamp,
 };
 use teye_common::{
     keys::memory::{hex_to_bytes, KeyManager},
@@ -189,8 +189,9 @@ pub struct VisionRecordsContract;
 #[contractimpl]
 #[allow(clippy::too_many_arguments)]
 impl VisionRecordsContract {
-    fn meter_op(_env: &Env, _caller: &Address, _op_type: MeteringOpType) {
-        // Simple mock since metering is not fully implemented in retinax_common yet or it was removed.
+    /// Report one operation by `tenant` to the configured metering contract, if any.
+    fn meter_op(env: &Env, tenant: &Address, op_type: MeteringOpType) {
+        MeteringHook::load(env).record(env, tenant, op_type);
     }
 
     fn emit_access_violation(env: &Env, caller: &Address, action: &str, required_permission: &str) {
@@ -373,7 +374,13 @@ mod test_profile;
 #[cfg(test)]
 mod prescription_tests;
 #[cfg(test)]
+mod test_abac_policies;
+#[cfg(test)]
 mod test_archive;
+#[cfg(test)]
+mod test_metering;
+#[cfg(test)]
+mod test_audit_not_found;
 #[cfg(test)]
 mod test_insurance_endpoints;
 #[cfg(test)]

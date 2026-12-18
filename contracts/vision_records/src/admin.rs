@@ -305,6 +305,27 @@ impl VisionRecordsContract {
         Ok(())
     }
 
+    /// Set (`Some`) or clear (`None`) the metering contract that receives usage
+    /// reports for record reads and writes. Requires at least `ContractAdmin` tier.
+    /// While unset, metering is skipped entirely.
+    pub fn set_metering_contract(
+        env: Env,
+        caller: Address,
+        metering: Option<Address>,
+    ) -> Result<(), ContractError> {
+        caller.require_auth();
+        if !admin_tiers::require_tier(&env, &caller, &AdminTier::ContractAdmin) {
+            return Err(ContractError::Unauthorized);
+        }
+        MeteringHook::configure(&env, metering);
+        Ok(())
+    }
+
+    /// Return the configured metering contract, if any.
+    pub fn get_metering_contract(env: Env) -> Option<Address> {
+        MeteringHook::load(&env).contract
+    }
+
     /// Return the current rate limiting configuration, if any.
     pub fn get_rate_limit_config(env: Env) -> Option<(u64, u64)> {
         env.storage().instance().get(&RATE_CFG)

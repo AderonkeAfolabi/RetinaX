@@ -96,8 +96,6 @@ impl VisionRecordsContract {
             {
                 let hex = soroban_str_to_std(&sv);
                 if let Some(bytes) = hex_to_bytes(&hex) {
-                let hex = sv.to_string();
-                if let Some(bytes) = retinax_common::hex_to_bytes(&hex) {
                     master_bytes = bytes;
                 }
             }
@@ -247,8 +245,6 @@ impl VisionRecordsContract {
             {
                 let hex = soroban_str_to_std(&sv);
                 if let Some(bytes) = hex_to_bytes(&hex) {
-                let hex = sv.to_string();
-                if let Some(bytes) = retinax_common::hex_to_bytes(&hex) {
                     master_bytes_batch = bytes;
                 }
             }
@@ -452,8 +448,6 @@ impl VisionRecordsContract {
                     {
                         let hex = soroban_str_to_std(&sv);
                         if let Some(bytes) = hex_to_bytes(&hex) {
-                        let hex = sv.to_string();
-                        if let Some(bytes) = retinax_common::hex_to_bytes(&hex) {
                             master_bytes = bytes;
                         }
                     }
@@ -470,12 +464,11 @@ impl VisionRecordsContract {
                 Ok(out_record)
             }
             None => {
-                // Log failed access attempt (record not found)
-                // We don't know the patient, so we'll use caller as placeholder
+                // Log failed access attempt (record not found); no patient is known.
                 let audit_entry = audit::create_audit_entry(
                     &env,
                     caller.clone(),
-                    caller.clone(), // Placeholder since we don't know patient
+                    None,
                     Some(record_id),
                     AccessAction::Read,
                     AccessResult::NotFound,

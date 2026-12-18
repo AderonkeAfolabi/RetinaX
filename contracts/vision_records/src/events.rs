@@ -1279,7 +1279,7 @@ pub fn publish_appointment_verified(
 pub struct AuditLogEntryEvent {
     pub entry_id: u64,
     pub actor: Address,
-    pub patient: Address,
+    pub patient: Option<Address>,
     pub record_id: Option<u64>,
     pub action: AccessAction,
     pub result: AccessResult,
