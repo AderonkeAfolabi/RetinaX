@@ -50,6 +50,8 @@ The contract defines the following key types:
     - Sets the admin and the **aggregator** address (an off-chain analytics service).
   - `get_admin()` / `get_aggregator()`:
     - Return current configuration.
+  - `set_min_cohort(kind, min_count)` / `get_min_cohort(kind)`:
+    - Admin-only configuration of the minimum cohort count required before `get_metric` or `get_trend` may publish aggregates for `kind` (returns `CohortTooSmall` when `min_count > 0` and `count < min_count`).
 
 - **Aggregation**
   - `record_metric(caller, kind, dims, count_delta, sum_delta)`:

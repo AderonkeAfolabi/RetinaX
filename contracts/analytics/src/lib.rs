@@ -26,6 +26,7 @@ const PUB_KEY: Symbol = symbol_short!("PUB_KEY");
 const PRIV_KEY: Symbol = symbol_short!("PRIV_KEY");
 const DEP_VER: Symbol = symbol_short!("DEP_VER");
 const DP_PARAMS: Symbol = symbol_short!("DP_PRM");
+const MIN_COHORT: Symbol = symbol_short!("MIN_COH");
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -74,6 +75,7 @@ pub enum ContractError {
     TimelockNotMet = 5,
     SubmissionExpired = 6,
     InvalidInput = 7,
+    CohortTooSmall = 8,
 }
 
 #[contractclient(name = "MetricSourceClient")]
@@ -234,6 +236,30 @@ impl AnalyticsContract {
         );
         env.events()
             .publish((symbol_short!("DP_SET"), admin), (epsilon, sensitivity));
+        Ok(())
+    }
+
+    /// Minimum cohort size required to read aggregates for `kind` (#620). Defaults to 0 (disabled).
+    pub fn get_min_cohort(env: Env, kind: Symbol) -> i128 {
+        env.storage()
+            .instance()
+            .get(&(MIN_COHORT, kind))
+            .unwrap_or(0)
+    }
+
+    /// Admin-only: sets the minimum cohort count required before `get_metric` or `get_trend`
+    /// may publish aggregates for `kind` (#620).
+    pub fn set_min_cohort(env: Env, kind: Symbol, min_count: i128) -> Result<(), ContractError> {
+        let admin: Address = env
+            .storage()
+            .instance()
+            .get(&ADMIN)
+            .ok_or(ContractError::NotInitialized)?;
+        admin.require_auth();
+        if min_count < 0 {
+            return Err(ContractError::InvalidInput);
+        }
+        env.storage().instance().set(&(MIN_COHORT, kind), &min_count);
         Ok(())
     }
 
@@ -399,22 +425,33 @@ impl AnalyticsContract {
         Self::aggregate_records(env, caller, kind, dims, ciphertexts)
     }
 
-    pub fn get_metric(env: Env, kind: Symbol, dims: MetricDimensions) -> MetricValue {
-        let key = (METRIC, kind, dims);
+    pub fn get_metric(
+        env: Env,
+        kind: Symbol,
+        dims: MetricDimensions,
+    ) -> Result<MetricValue, ContractError> {
+        let key = (METRIC, kind.clone(), dims);
         let stored: MetricValue = env.storage().persistent().get(&key).unwrap_or(MetricValue {
             count: 0,
             sum: 0,
             version: 0,
         });
 
-        if stored.version < Self::get_dep_ver(env.clone()) {
-            return MetricValue {
+        let metric = if stored.version < Self::get_dep_ver(env.clone()) {
+            MetricValue {
                 count: 0,
                 sum: 0,
                 version: 0,
-            };
+            }
+        } else {
+            stored
+        };
+
+        let min_count = Self::get_min_cohort(env, kind);
+        if min_count > 0 && metric.count < min_count {
+            return Err(ContractError::CohortTooSmall);
         }
-        stored
+        Ok(metric)
     }
 
     pub fn get_trend(
@@ -425,7 +462,7 @@ impl AnalyticsContract {
         condition: Option<Symbol>,
         start_bucket: u64,
         end_bucket: u64,
-    ) -> Vec<TrendPoint> {
+    ) -> Result<Vec<TrendPoint>, ContractError> {
         let mut out = Vec::new(&env);
         for bucket in start_bucket..=end_bucket {
             let dims = MetricDimensions {
@@ -436,9 +473,9 @@ impl AnalyticsContract {
             };
             out.push_back(TrendPoint {
                 time_bucket: bucket,
-                value: Self::get_metric(env.clone(), kind.clone(), dims),
+                value: Self::get_metric(env.clone(), kind.clone(), dims)?,
             });
         }
-        out
+        Ok(out)
     }
 }

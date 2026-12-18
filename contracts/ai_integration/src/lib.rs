@@ -24,12 +24,13 @@ mod reputation_tests {
 }
 
 use soroban_sdk::{
-    contract, contracterror, contractimpl, contracttype, symbol_short, Address, Env, String,
-    Symbol, Vec,
+    contract, contractclient, contracterror, contractimpl, contracttype, symbol_short, Address,
+    Env, String, Symbol, Vec,
 };
 
 const ADMIN: Symbol = symbol_short!("ADMIN");
 const INITIALIZED: Symbol = symbol_short!("INIT");
+const ACCESS_CONTROL: Symbol = symbol_short!("AC_ADDR");
 const THRESHOLD_BPS: Symbol = symbol_short!("THRESH");
 const REQUEST_COUNTER: Symbol = symbol_short!("REQCTR");
 const PROVIDER_KEY: Symbol = symbol_short!("PROV");
@@ -153,6 +154,24 @@ pub struct AnalysisResult {
     pub verified_by: Option<Address>,
 }
 
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq, Copy)]
+#[repr(u32)]
+pub enum Role {
+    None = 0,
+    Patient = 1,
+    Staff = 2,
+    Optometrist = 3,
+    Ophthalmologist = 4,
+    Admin = 5,
+}
+
+#[contractclient(name = "AccessControlClient")]
+#[allow(dead_code)]
+trait AccessControlInterface {
+    fn get_role(env: Env, user: Address) -> Role;
+}
+
 #[contract]
 pub struct AiIntegrationContract;
 
@@ -193,6 +212,22 @@ impl AiIntegrationContract {
 
     pub fn is_initialized(env: Env) -> bool {
         env.storage().instance().has(&INITIALIZED)
+    }
+
+    /// Admin-only: sets the `access_control` contract used to verify clinician sign-off (#619).
+    pub fn set_access_control(
+        env: Env,
+        caller: Address,
+        access_control: Address,
+    ) -> Result<(), AiIntegrationError> {
+        Self::require_initialized(&env)?;
+        Self::require_admin(&env, &caller)?;
+        env.storage().instance().set(&ACCESS_CONTROL, &access_control);
+        Ok(())
+    }
+
+    pub fn get_access_control(env: Env) -> Option<Address> {
+        env.storage().instance().get(&ACCESS_CONTROL)
     }
 
     pub fn set_anomaly_threshold(
@@ -466,7 +501,15 @@ impl AiIntegrationContract {
         verification_hash: String,
     ) -> Result<(), AiIntegrationError> {
         Self::require_initialized(&env)?;
-        Self::require_admin(&env, &caller)?;
+        if let Some(ac_addr) = env.storage().instance().get::<_, Address>(&ACCESS_CONTROL) {
+            caller.require_auth();
+            let role = AccessControlClient::new(&env, &ac_addr).get_role(&caller);
+            if role != Role::Optometrist && role != Role::Ophthalmologist {
+                return Err(AiIntegrationError::Unauthorized);
+            }
+        } else {
+            Self::require_admin(&env, &caller)?;
+        }
         Self::validate_non_empty(&verification_hash)?;
 
         let request_key = (REQUEST_KEY, request_id);

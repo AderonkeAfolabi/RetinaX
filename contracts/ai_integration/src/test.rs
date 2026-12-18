@@ -639,3 +639,55 @@ fn model_version_changes_require_the_admin_and_a_positive_version() {
     assert_eq!(not_admin, Err(Ok(AiIntegrationError::Unauthorized)));
     assert_eq!(client.get_provider(&1).model_version, 1);
 }
+
+#[soroban_sdk::contract]
+struct MockAccessControl;
+
+#[soroban_sdk::contractimpl]
+impl MockAccessControl {
+    pub fn set_role(env: Env, user: Address, role: crate::Role) {
+        env.storage().instance().set(&user, &role);
+    }
+
+    pub fn get_role(env: Env, user: Address) -> crate::Role {
+        env.storage().instance().get(&user).unwrap_or(crate::Role::None)
+    }
+}
+
+#[test]
+fn verify_analysis_result_requires_clinician_when_access_control_set() {
+    let (env, client, admin, operator) = setup();
+    let ac_id = env.register(MockAccessControl, ());
+    let ac_client = MockAccessControlClient::new(&env, &ac_id);
+    client.set_access_control(&admin, &ac_id);
+
+    let clinician = Address::generate(&env);
+    let staff = Address::generate(&env);
+    ac_client.set_role(&admin, &crate::Role::Admin);
+    ac_client.set_role(&staff, &crate::Role::Staff);
+    ac_client.set_role(&clinician, &crate::Role::Optometrist);
+
+    register_retina_provider(&env, &client, &admin, &operator);
+    let requester = Address::generate(&env);
+    let patient = Address::generate(&env);
+    let req_id = client.submit_analysis_request(
+        &requester,
+        &1,
+        &patient,
+        &9,
+        &String::from_str(&env, "sha256:in"),
+        &String::from_str(&env, "fundus"),
+    );
+    client.store_analysis_result(&operator, &req_id, &String::from_str(&env, "sha256:out"), &9_000, &1_000);
+
+    let hash = String::from_str(&env, "sha256:signoff");
+    assert_eq!(client.try_verify_analysis_result(&admin, &req_id, &true, &hash), Err(Ok(AiIntegrationError::Unauthorized)));
+    assert_eq!(client.try_verify_analysis_result(&staff, &req_id, &true, &hash), Err(Ok(AiIntegrationError::Unauthorized)));
+    assert_eq!(client.get_analysis_result(&req_id).verification_state, VerificationState::Unverified);
+
+    client.verify_analysis_result(&clinician, &req_id, &true, &hash);
+    let res = client.get_analysis_result(&req_id);
+    assert_eq!(res.verification_state, VerificationState::Verified);
+    assert_eq!(res.verified_by, Some(clinician));
+    assert!(res.verified_at.is_some());
+}
