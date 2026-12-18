@@ -2,6 +2,8 @@
 
 ### Features
 
+* **ai_integration:** require clinician sign-off via access_control before analysis results are final (#619).
+* **analytics:** enforce admin-configured minimum cohort size on metric and trend views (#620).
 * **ai_integration:** add time-decayed provider reputation (#464).
 * **fhir:** map a minimal pseudonymous Patient projection (#467).
 * **fhir:** validate and map DiagnosticReport metadata and result references (#466).

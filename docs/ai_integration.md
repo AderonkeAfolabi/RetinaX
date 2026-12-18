@@ -40,6 +40,7 @@ Only hashes and metadata are stored on-chain. Raw images and model outputs remai
 - `submit_analysis_request(caller, provider_id, patient, record_id, input_hash, task_type)`
 - `store_analysis_result(caller, request_id, output_hash, confidence_bps, anomaly_score_bps)`
 - `verify_analysis_result(caller, request_id, accepted, verification_hash)`
+- `set_access_control(caller, access_control)` / `get_access_control()`
 - Query methods:
   - `get_provider`
   - `get_analysis_request`
@@ -51,7 +52,7 @@ Only hashes and metadata are stored on-chain. Raw images and model outputs remai
 
 - Admin controls provider registration and global anomaly threshold.
 - Provider `operator` address is the only actor allowed to submit result payloads for that provider.
-- Verification is performed by admin, allowing separation between AI inference and final acceptance.
+- When `access_control` is configured via `set_access_control`, `verify_analysis_result` requires a clinician (`Optometrist` or `Ophthalmologist`) sign-off; results remain `Unverified` (provisional) until signed off.
 - Rejected verification sets request status to `Rejected`.
 
 ## Anomaly Detection Integration

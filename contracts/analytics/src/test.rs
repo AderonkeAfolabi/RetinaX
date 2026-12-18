@@ -390,3 +390,37 @@ fn test_unauthorized_dependency_update() {
     // Mallory tries to change aggregator
     client.set_aggregator(&mallory); // This should panic because Mallory is calling but admin is required
 }
+
+#[test]
+fn test_min_cohort_size_blocks_small_get_metric_and_get_trend() {
+    let (env, client, _admin, aggregator) = setup();
+    let kind = symbol_short!("COHORT");
+    let dims = MetricDimensions {
+        region: Some(symbol_short!("EU")),
+        age_band: None,
+        condition: None,
+        time_bucket: 10,
+    };
+
+    assert_eq!(client.try_set_min_cohort(&kind, &-1), Err(Ok(ContractError::InvalidInput)));
+    client.set_min_cohort(&kind, &3);
+    assert_eq!(client.get_min_cohort(&kind), 3);
+
+    let mut batch = Vec::new(&env);
+    batch.push_back(client.encrypt(&1));
+    batch.push_back(client.encrypt(&1));
+    client.aggregate_records(&aggregator, &kind, &dims, &batch);
+
+    assert_eq!(client.try_get_metric(&kind, &dims), Err(Ok(ContractError::CohortTooSmall)));
+    assert_eq!(
+        client.try_get_trend(&kind, &Some(symbol_short!("EU")), &None, &None, &10, &10),
+        Err(Ok(ContractError::CohortTooSmall))
+    );
+
+    let mut one_more = Vec::new(&env);
+    one_more.push_back(client.encrypt(&1));
+    client.aggregate_records(&aggregator, &kind, &dims, &one_more);
+
+    assert_eq!(client.get_metric(&kind, &dims).count, 3);
+    assert_eq!(client.get_trend(&kind, &Some(symbol_short!("EU")), &None, &None, &10, &10).len(), 1);
+}
