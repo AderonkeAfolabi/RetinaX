@@ -414,8 +414,10 @@ deploy_stack() {
         "audit": "${IDS[audit]}",
         "key_manager": "${IDS[key_manager]}",
         "identity": "${IDS[identity]}",
+        "access_control": "${IDS[access_control]}",
         "zk_verifier": "${IDS[zk_verifier]}",
-        "vision_records": "${IDS[vision_records]}"
+        "vision_records": "${IDS[vision_records]}",
+        "clinical_records": "${IDS[clinical_records]}"
     }
 }
 EOF
